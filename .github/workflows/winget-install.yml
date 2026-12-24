@@ -1,0 +1,44 @@
+name: WinGet install smoke test
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version to test
+        required: true
+        default: '1.0.0'
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure WinGet is available on the runner
+        run: ./scripts/Ensure-WinGet.ps1
+      - name: Download and install the published release using WinGet
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version.' }
+          $url = "https://github.com/Endlesszombiez/startup-tui/releases/download/v$env:RELEASE_VERSION/winget-manifests.zip"
+          Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile manifests.zip
+          Expand-Archive -LiteralPath manifests.zip -DestinationPath manifests
+          winget settings --enable LocalManifestFiles
+          if ($LASTEXITCODE -ne 0) { throw 'Could not enable local manifests in the disposable runner.' }
+          winget validate --manifest manifests
+          if ($LASTEXITCODE -ne 0) { throw 'Manifest validation failed.' }
+          winget install --manifest manifests --scope user --accept-source-agreements --accept-package-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet installation failed.' }
+          $env:PATH += ';' + [Environment]::GetEnvironmentVariable('PATH', 'User')
+          $actual = startup-tui --version
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $env:RELEASE_VERSION) { throw 'Installed version mismatch.' }
+          $inventory = (startup-tui --json) -join "`n"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed launcher failed.' }
+          $null = ConvertFrom-Json -InputObject $inventory
+      - name: Uninstall test package
+        if: always()
+        run: |
+          winget uninstall --exact --id Endlesszombiez.StartupTUI --silent --disable-interactivity
