@@ -11,7 +11,7 @@ Run from the repository root:
 ./scripts/Build.ps1
 ./tests/Package.Tests.ps1
 ./scripts/New-WinGetManifest.ps1
-winget validate --manifest ./artifacts/winget/manifests/e/Endlesszombiez/StartupTUI/1.0.0
+winget validate --manifest "./artifacts/winget/manifests/e/Endlesszombiez/StartupTUI/$((Get-Content VERSION -Raw).Trim())"
 ```
 
 Registry tests use unique disposable HKCU keys, never real startup entries.

@@ -73,4 +73,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\StartupManager.T
 
 Tests check approval encodings, unknown-format handling, stale-entry rejection, `-WhatIf`, and an enable/disable round trip in a disposable HKCU test key. No real startup setting is modified by the tests.
 
-The build produces `artifacts/startup-tui-1.0.0-windows.zip` and `SHA256SUMS.txt`. Package tests verify the launcher's version, help, read-only inventory, error exit codes, and archive checksum. See [CONTRIBUTING.md](CONTRIBUTING.md) for release and WinGet submission steps.
+The build produces a versioned Windows ZIP under `artifacts/` and `SHA256SUMS.txt`. Package tests verify the launcher's version, help, read-only inventory, error exit codes, and archive checksum. See [CONTRIBUTING.md](CONTRIBUTING.md) for release and WinGet submission steps.

@@ -3,7 +3,12 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This bootstrap script is only for GitHub Actions runners.' }
-if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+$needsRepair = -not (Get-Command winget -ErrorAction SilentlyContinue)
+if (-not $needsRepair) {
+    $installedVersion = ((winget --version) -replace '^v', '').Trim()
+    $needsRepair = [version]$installedVersion -lt [version]'1.28.0'
+}
+if ($needsRepair) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     Install-PackageProvider -Name NuGet -Force | Out-Null
     Install-Module -Name Microsoft.WinGet.Client -Repository PSGallery -Force -Scope CurrentUser | Out-Null
