@@ -9,10 +9,23 @@ if (-not $needsRepair) {
     $needsRepair = [version]$installedVersion -lt [version]'1.28.0'
 }
 if ($needsRepair) {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Install-PackageProvider -Name NuGet -Force | Out-Null
-    Install-Module -Name Microsoft.WinGet.Client -Repository PSGallery -Force -Scope CurrentUser | Out-Null
-    Repair-WinGetPackageManager -AllUsers -Version '1.30.320' -Force
+    # Install the signed release bundle directly; some hosted images have a
+    # broken pre-provisioned App Installer registration that Repair cannot fix.
+    $version = '1.30.320'
+    $directory = Join-Path $env:RUNNER_TEMP "startup-tui-winget-$version"
+    [IO.Directory]::CreateDirectory($directory) | Out-Null
+    $baseUrl = "https://github.com/microsoft/winget-cli/releases/download/v$version"
+    $bundle = Join-Path $directory 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
+    $dependencyZip = Join-Path $directory 'dependencies.zip'
+    Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle" -OutFile $bundle
+    Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/DesktopAppInstaller_Dependencies.zip" -OutFile $dependencyZip
+    $dependencyDirectory = Join-Path $directory 'dependencies'
+    Expand-Archive -LiteralPath $dependencyZip -DestinationPath $dependencyDirectory -Force
+    $dependencies = @(Get-ChildItem -LiteralPath $dependencyDirectory -Recurse -File | Where-Object {
+        $_.Extension -in '.appx', '.msix' -and $_.FullName -match '[\\/]x64[\\/]'
+    } | Select-Object -ExpandProperty FullName)
+    if (-not $dependencies.Count) { throw 'No x64 WinGet dependencies found in the official archive.' }
+    Add-AppxPackage -Path $bundle -DependencyPath $dependencies -ForceApplicationShutdown
     $env:PATH += ';' + (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps')
 }
 winget --version
