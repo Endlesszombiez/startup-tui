@@ -34,8 +34,14 @@ if ($needsRepair) {
     Add-AppxPackage -Path $bundle -DependencyPath $dependencies -ForceApplicationShutdown
     $env:PATH += ';' + (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps')
 }
-winget --version
+$package = Get-AppxPackage -Name Microsoft.DesktopAppInstaller | Sort-Object Version -Descending | Select-Object -First 1
+if ($null -eq $package) { throw 'WinGet package registration was not found.' }
+$binaryDirectory = $package.InstallLocation
+$executable = Join-Path $binaryDirectory 'winget.exe'
+if (-not (Test-Path -LiteralPath $executable)) { throw 'WinGet executable was not found.' }
+# Avoid the stale App Execution Alias cached by PowerShell during an update.
+& $executable --version
 if ($LASTEXITCODE -ne 0) { throw 'WinGet is unavailable on this runner.' }
-$verifiedVersion = ((winget --version) -replace '^v', '').Trim()
+$verifiedVersion = ((& $executable --version) -replace '^v', '').Trim()
 if ([version]$verifiedVersion -lt [version]'1.28.0') { throw 'WinGet 1.28 or newer is required to validate the current schema.' }
-Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps' | Out-File -LiteralPath $env:GITHUB_PATH -Encoding utf8 -Append
+$binaryDirectory | Out-File -LiteralPath $env:GITHUB_PATH -Encoding utf8 -Append
