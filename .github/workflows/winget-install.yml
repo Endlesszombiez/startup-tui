@@ -42,7 +42,12 @@ jobs:
           $inventory = (startup-tui --json) -join "`n"
           if ($LASTEXITCODE -ne 0) { throw 'Installed launcher failed.' }
           $null = ConvertFrom-Json -InputObject $inventory
+          "STARTUP_TUI_TEST_EXE=$((Get-Command startup-tui).Source)" | Out-File -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Uninstall test package
         if: always()
         run: |
-          winget uninstall --exact --id Endlesszombiez.StartupTUI --silent --disable-interactivity
+          # This package is not in the catalog yet, so correlate using the same
+          # local manifest used for installation rather than a catalog ID lookup.
+          winget uninstall --manifest manifests --silent --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet uninstallation failed.' }
+          if ($env:STARTUP_TUI_TEST_EXE -and (Test-Path -LiteralPath $env:STARTUP_TUI_TEST_EXE)) { throw 'Installed launcher remained after uninstall.' }
