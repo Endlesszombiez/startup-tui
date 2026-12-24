@@ -26,6 +26,10 @@ jobs:
           $url = "https://github.com/Endlesszombiez/startup-tui/releases/download/v$env:RELEASE_VERSION/winget-manifests.zip"
           Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile manifests.zip
           Expand-Archive -LiteralPath manifests.zip -DestinationPath manifests
+          # This test uses the community/local manifest sources only. Avoid
+          # Microsoft Store source agreement prompts on a fresh runner.
+          winget source remove --name msstore
+          if ($LASTEXITCODE -ne 0) { throw 'Could not remove the unused Store source from the disposable runner.' }
           winget settings --enable LocalManifestFiles
           if ($LASTEXITCODE -ne 0) { throw 'Could not enable local manifests in the disposable runner.' }
           winget validate --manifest manifests
