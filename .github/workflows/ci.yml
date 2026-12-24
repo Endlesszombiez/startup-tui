@@ -1,0 +1,32 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test registry logic in disposable keys
+        run: ./tests/StartupManager.Tests.ps1
+      - name: Build portable package
+        run: ./scripts/Build.ps1
+      - name: Test packaged launcher
+        run: ./tests/Package.Tests.ps1
+      - name: Ensure WinGet is available on the runner
+        shell: powershell
+        run: ./scripts/Ensure-WinGet.ps1
+      - name: Generate and validate WinGet manifests
+        run: |
+          $manifest = ./scripts/New-WinGetManifest.ps1
+          winget validate --manifest $manifest
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet manifest validation failed.' }

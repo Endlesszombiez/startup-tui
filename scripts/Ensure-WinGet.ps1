@@ -1,0 +1,15 @@
+#requires -Version 5.1
+# Bootstrap WinGet only in the disposable GitHub Actions runner.
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This bootstrap script is only for GitHub Actions runners.' }
+if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Install-PackageProvider -Name NuGet -Force | Out-Null
+    Install-Module -Name Microsoft.WinGet.Client -Repository PSGallery -Force -Scope CurrentUser | Out-Null
+    Repair-WinGetPackageManager -AllUsers
+    $env:PATH += ';' + (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps')
+}
+winget --version
+if ($LASTEXITCODE -ne 0) { throw 'WinGet is unavailable on this runner.' }
+Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps' | Out-File -LiteralPath $env:GITHUB_PATH -Encoding utf8 -Append

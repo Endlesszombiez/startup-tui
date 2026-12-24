@@ -1,0 +1,38 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify release version
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag must match VERSION.' }
+      - name: Test and build
+        run: |
+          ./tests/StartupManager.Tests.ps1
+          ./scripts/Build.ps1
+          ./tests/Package.Tests.ps1
+      - name: Ensure WinGet is available on the runner
+        run: ./scripts/Ensure-WinGet.ps1
+      - name: Generate and validate WinGet manifests
+        run: |
+          $manifest = ./scripts/New-WinGetManifest.ps1
+          winget validate --manifest $manifest
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet manifest validation failed.' }
+          Compress-Archive -Path "$manifest/*" -DestinationPath artifacts/winget-manifests.zip
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          gh release create "v$version" "artifacts/startup-tui-$version-windows.zip" artifacts/SHA256SUMS.txt artifacts/winget-manifests.zip --verify-tag --title "startup-tui $version" --notes-file RELEASE_NOTES.md
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed.' }
