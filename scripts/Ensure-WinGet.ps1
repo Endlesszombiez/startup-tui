@@ -2,6 +2,7 @@
 # Bootstrap WinGet only in the disposable GitHub Actions runner.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This bootstrap script is only for GitHub Actions runners.' }
 $needsRepair = -not (Get-Command winget -ErrorAction SilentlyContinue)
 if (-not $needsRepair) {
@@ -17,8 +18,13 @@ if ($needsRepair) {
     $baseUrl = "https://github.com/microsoft/winget-cli/releases/download/v$version"
     $bundle = Join-Path $directory 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
     $dependencyZip = Join-Path $directory 'dependencies.zip'
-    Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle" -OutFile $bundle
-    Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/DesktopAppInstaller_Dependencies.zip" -OutFile $dependencyZip
+    $client = New-Object Net.WebClient
+    try {
+        Write-Host 'Downloading the official signed WinGet bundle.'
+        $client.DownloadFile("$baseUrl/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle", $bundle)
+        Write-Host 'Downloading WinGet dependencies.'
+        $client.DownloadFile("$baseUrl/DesktopAppInstaller_Dependencies.zip", $dependencyZip)
+    } finally { $client.Dispose() }
     $dependencyDirectory = Join-Path $directory 'dependencies'
     Expand-Archive -LiteralPath $dependencyZip -DestinationPath $dependencyDirectory -Force
     $dependencies = @(Get-ChildItem -LiteralPath $dependencyDirectory -Recurse -File | Where-Object {
